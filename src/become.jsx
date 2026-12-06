@@ -17,6 +17,7 @@ import { daysUntil, packSessionCounts, isHistoryPack, isNeedsAttention, buildHis
 import { emptyTreatmentForm, buildNewTreatment, buildEditedTreatment, explicitPackKind } from "./treatmentForm";
 import TreatmentFormFields from "./TreatmentFormFields";
 import { JournalHomeCard, JournalDetailStats, JournalVisitList } from "./journalUi";
+import { SessionDots } from "./sessionDots";
 import { BookingScreen } from "./BookingScreen";
 import { BOOKING_COPY } from "./bookingCopy";
 import { normalizeVisit, cancelVisit, withClinicContact, messageChannelForProfile, splitPlannedAt, formatCustomerDate, visitAfterLogAttempt } from "./visits";
@@ -114,6 +115,7 @@ export const T = {
     journal_chip: "Per visit",
     no_visits_yet: "No visits yet",
     tap_to_log_visit: "Tap to log a visit",
+    visits_tap: "Visits — tap to view or log",
     usually_prefix: "Usually",
     visits_logged: "Visits logged",
     last_visit: "Last visit",
@@ -286,6 +288,7 @@ export const T = {
     journal_chip: "รายครั้ง",
     no_visits_yet: "ยังไม่เคยไป",
     tap_to_log_visit: "แตะเพื่อบันทึกการไป",
+    visits_tap: "แตะเพื่อดูหรือบันทึกการไป",
     usually_prefix: "ปกติ",
     visits_logged: "จำนวนครั้ง",
     last_visit: "ครั้งล่าสุด",
@@ -2102,6 +2105,7 @@ async function saveEditSession(){
                     const p=PALETTE[(pack.palette||0)%PALETTE.length];
                     if(isJournal(pack)){
                       const last=lastSessionDate(pack);
+                      const journalSessions=coerceSessions(pack.sessions).slice().sort((a,b)=>new Date(a.date)-new Date(b.date));
                       return(
                         <JournalHomeCard
                           key={pack.id}
@@ -2116,7 +2120,11 @@ async function saveEditSession(){
                           lastVisitLabel={t("last_visit")}
                           lastVisitText={last?fmt(last):t("no_visits_yet")}
                           subline={t("tap_to_log_visit")}
+                          visitsLabel={t("visits_tap")}
+                          sessions={journalSessions}
+                          visitCount={packSessionCounts(pack).used}
                           usually={usuallyLine(pack, t("usually_prefix"), frequencyText(pack.frequencyLabel), locale)}
+                          onOpenVisit={(idx,sess)=>openDot(pack.id,idx,sess)}
                           onClick={()=>goToDetail(pack.id)}
                         />
                       );
@@ -2153,32 +2161,14 @@ async function saveEditSession(){
                         <div style={{height:1,background:`linear-gradient(90deg,transparent,${p.accent}20,transparent)`,marginBottom:16}}/>
                         <div style={{marginBottom:16}}>
                           <p style={{fontSize:10,fontWeight:600,color:"#9A8A78",letterSpacing:1.5,textTransform:"uppercase",marginBottom:10}}>{t("sessions_tap")}</p>
-                          <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
-                            {Array.from({length:total}).map((_,idx)=>{
-                              const sess=sortedS[idx];
-                              const isDone=idx<used;
-                              const isNext=idx===used;
-                              const dot=pendingDotPaint(p);
-                              return(
-                                <button key={idx} onClick={e=>{e.stopPropagation();openDot(pack.id,idx,sess);}}
-                                  style={{width:isDone?34:isNext?28:22,height:isDone?34:isNext?28:22,borderRadius:"50%",
-                                    border:isDone?"none":isNext?dot.nextBorder:dot.futureBorder,
-                                    background:isDone?`linear-gradient(135deg,${p.soft},${p.accent})`:isNext?`${p.accent}0D`:"transparent",
-                                    cursor:isDone||isNext?"pointer":"default",display:"flex",alignItems:"center",justifyContent:"center",
-                                    boxShadow:isDone?`0 3px 10px ${p.accent}35`:"none",transition:"all 0.18s",padding:0,flexShrink:0}}>
-                                  {isDone&&sess&&sess.photo
-                                    ? <img src={sess.photo} style={{width:"100%",height:"100%",borderRadius:"50%",objectFit:"cover"}} alt=""/>
-                                    : isDone
-                                      ? <Numeral size={12} color="#FFFFFF">{idx+1}</Numeral>
-                                      : isNext
-                                        ? <span style={{fontSize:14,color:dot.ink,fontWeight:600,lineHeight:1}}>+</span>
-                                        : <Numeral size={11} color={dot.ink}>{idx+1}</Numeral>
-                                  }
-                                </button>
-                              );
-                            })}
-                            <span className="num" style={{fontSize:12,marginLeft:4,color:FIGURE_INK}}>{used}/{total}</span>
-                          </div>
+                          <SessionDots
+                            total={total}
+                            used={used}
+                            sessions={sortedS}
+                            palette={p}
+                            onOpen={(idx,sess)=>openDot(pack.id,idx,sess)}
+                            countText={`${used}/${total}`}
+                          />
                         </div>
                         <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
                           {next&&rem>0&&daysUntil(next)>=0&&<span className="pill pill-ok num" style={{color:"#1B6B3A"}}>{t("next_prefix")} {fmt(next)}</span>}

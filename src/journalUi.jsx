@@ -4,6 +4,7 @@
  * Stored as trackMode "journal".
  */
 import { FIGURE_INK, Numeral, figureInk } from "./figureType";
+import { SessionDots, loggedDotWindow } from "./sessionDots";
 
 export function JournalHomeCard({
   name,
@@ -17,10 +18,18 @@ export function JournalHomeCard({
   lastVisitText,
   subline,
   usually,
+  sessions,
+  visitCount,
+  visitsLabel,
+  onOpenVisit,
   onClick,
   className,
 }) {
   const p = palette || { bg: "#FDF0F2", accent: "#D4788A" };
+  const list = Array.isArray(sessions) ? sessions : [];
+  const used = visitCount != null ? visitCount : list.length;
+  const dots = loggedDotWindow(used);
+  const visibleSessions = list.slice(0, dots.visible);
   return (
     <div
       className={className || "tcard"}
@@ -48,7 +57,22 @@ export function JournalHomeCard({
         </div>
       </div>
       <div style={{ height: 1, background: `linear-gradient(90deg,transparent,${p.accent}20,transparent)`, margin: "16px 0" }} />
-      <p style={{ fontSize: 12, color: "#9A8A78" }}>{subline}</p>
+      {dots.used > 0 ? (
+        <div>
+          {visitsLabel ? (
+            <p style={{ fontSize: 10, fontWeight: 600, color: "#9A8A78", letterSpacing: 1.5, textTransform: "uppercase", marginBottom: 10 }}>{visitsLabel}</p>
+          ) : null}
+          <SessionDots
+            sessions={visibleSessions}
+            used={dots.used}
+            palette={p}
+            onOpen={onOpenVisit}
+            countText={String(dots.used)}
+          />
+        </div>
+      ) : (
+        <p style={{ fontSize: 12, color: "#9A8A78" }}>{subline}</p>
+      )}
     </div>
   );
 }
